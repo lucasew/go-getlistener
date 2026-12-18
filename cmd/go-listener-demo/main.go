@@ -36,7 +36,9 @@ func run() error {
 
 	srv := &http.Server{
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			fmt.Fprint(w, "works!")
+			if _, err := fmt.Fprint(w, "works!"); err != nil {
+				log.Printf("write response: %v", err)
+			}
 		}),
 		// Bound request/response lifetimes so slow or idle clients cannot hold
 		// connections open forever (ReadHeaderTimeout alone is not enough).

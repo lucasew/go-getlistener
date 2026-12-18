@@ -15,7 +15,11 @@ func TestListenTCP_WrapsListenError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer first.Close()
+	defer func() {
+		if err := first.Close(); err != nil {
+			t.Errorf("close first listener: %v", err)
+		}
+	}()
 	port := first.Addr().(*net.TCPAddr).Port
 	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
 

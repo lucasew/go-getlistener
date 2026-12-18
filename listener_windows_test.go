@@ -15,7 +15,9 @@ func TestGetListener_RejectsListenPIDOnWindows(t *testing.T) {
 
 	ln, err := GetListener()
 	if ln != nil {
-		ln.Close()
+		if closeErr := ln.Close(); closeErr != nil {
+			t.Errorf("close listener: %v", closeErr)
+		}
 		t.Fatal("expected nil listener when LISTEN_PID is set on windows")
 	}
 	if err == nil {

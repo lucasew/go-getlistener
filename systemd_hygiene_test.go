@@ -138,8 +138,17 @@ func TestListenSystemd_NonSocket(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer r.Close()
-	defer w.Close()
+	defer func() {
+		// listenSystemd owns and closes the passed FD, so r.Close may report EBADF.
+		if err := r.Close(); err != nil && !errors.Is(err, syscall.EBADF) {
+			t.Errorf("close pipe reader: %v", err)
+		}
+	}()
+	defer func() {
+		if err := w.Close(); err != nil {
+			t.Errorf("close pipe writer: %v", err)
+		}
+	}()
 
 	_, err = listenSystemd(int(r.Fd()))
 	if err == nil {
@@ -157,16 +166,22 @@ func TestListenSystemd_FromTCP(t *testing.T) {
 	}
 	f, err := base.(*net.TCPListener).File()
 	if err != nil {
-		base.Close()
+		if closeErr := base.Close(); closeErr != nil {
+			t.Errorf("close base listener: %v", closeErr)
+		}
 		t.Fatal(err)
 	}
 	// Close the original listener so only the duplicated FD remains.
 	if err := base.Close(); err != nil {
-		f.Close()
+		if closeErr := f.Close(); closeErr != nil {
+			t.Errorf("close duplicated listener file: %v", closeErr)
+		}
 		t.Fatal(err)
 	}
 	fd, err := syscall.Dup(int(f.Fd()))
-	f.Close()
+	if closeErr := f.Close(); closeErr != nil {
+		t.Errorf("close duplicated listener file: %v", closeErr)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +191,11 @@ func TestListenSystemd_FromTCP(t *testing.T) {
 	if err != nil {
 		t.Fatalf("listenSystemd: %v", err)
 	}
-	defer ln.Close()
+	defer func() {
+		if err := ln.Close(); err != nil {
+			t.Errorf("close listener: %v", err)
+		}
+	}()
 
 	addr, ok := ln.Addr().(*net.TCPAddr)
 	if !ok || addr.Port == 0 {

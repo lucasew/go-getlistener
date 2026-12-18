@@ -16,7 +16,11 @@ func TestGetListener(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetListener failed: %v", err)
 	}
-	defer ln.Close()
+	defer func() {
+		if err := ln.Close(); err != nil {
+			t.Errorf("close listener: %v", err)
+		}
+	}()
 
 	addr := ln.Addr().(*net.TCPAddr)
 	if addr.Port == 0 {

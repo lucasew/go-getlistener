@@ -5,6 +5,7 @@ package getlistener
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"syscall"
@@ -12,9 +13,11 @@ import (
 
 // clearSystemdActivationEnv drops LISTEN_* so children cannot re-inherit activation state.
 func clearSystemdActivationEnv() {
-	os.Unsetenv("LISTEN_PID")
-	os.Unsetenv("LISTEN_FDS")
-	os.Unsetenv("LISTEN_FDNAMES")
+	for _, key := range []string{"LISTEN_PID", "LISTEN_FDS", "LISTEN_FDNAMES"} {
+		if err := os.Unsetenv(key); err != nil {
+			slog.Warn("getlistener: failed to clear socket activation environment", "key", key, "err", err)
+		}
+	}
 }
 
 // parseSystemdListenFD validates LISTEN_PID/LISTEN_FDS and returns the socket FD.
@@ -68,7 +71,11 @@ func listenSystemd(fd int) (net.Listener, error) {
 		name = "sd_socket"
 	}
 	f := os.NewFile(uintptr(fd), name)
-	defer f.Close()
+	defer func() {
+		if err := f.Close(); err != nil {
+			slog.Warn("getlistener: failed to close systemd socket file", "err", err)
+		}
+	}()
 	ln, err := net.FileListener(f)
 	if err != nil {
 		return nil, fmt.Errorf("systemd socket FileListener: %w", err)
